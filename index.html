@@ -263,7 +263,13 @@
         });
     }
 
-    function handleViolation() {
+    let lastViolationTime = 0;
+
+function handleViolation() {
+  const now = Date.now();
+  if (now - lastViolationTime < 1000) return;
+  lastViolationTime = now;
+
   violations++;
   triggerAlarmAndVibrate();
   document.getElementById('violation-count').innerText = "Pelanggaran: " + violations + "/4";
