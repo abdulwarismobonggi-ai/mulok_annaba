@@ -264,21 +264,23 @@
     }
 
     function handleViolation() {
-        violations++;
-        triggerAlarmAndVibrate();
+  violations++;
+  triggerAlarmAndVibrate();
+  document.getElementById('violation-count').innerText = "Pelanggaran: " + violations + "/4";
 
-        if (violations === 1) {
-            document.getElementById('violation-count').innerText = "Pelanggaran: 1/1 (PERINGATAN!)";
-            document.getElementById('alert-msg').innerText = "Peringatan Pertama! Anda terdeteksi keluar dari layar ujian. Pelanggaran berikutnya akan mengunci ujian secara otomatis.";
-            document.getElementById('alert-box').style.display = 'block';
-        } else if (violations >= 2) {
-            document.getElementById('alert-msg').innerText = "Toleransi habis! Jawaban Anda terkirim otomatis karena pelanggaran berulang.";
-            document.getElementById('alert-box').style.display = 'block';
-            setTimeout(() => {
-                submitExam(true);
-            }, 2000);
-        }
-    }
+  if (violations < 4) {
+    document.getElementById('alert-msg').innerText =
+      "Peringatan pelanggaran ke-" + violations + " dari 3 batas toleransi (Peringatan " + violations + "/3). Pelanggaran ke-4 akan mengirim ujian otomatis.";
+    document.getElementById('alert-box').style.display = 'block';
+  } else {
+    document.getElementById('alert-msg').innerText =
+      "Pelanggaran ke-4 tercapai! Ujian dianggap selesai otomatis dan jawaban sedang dikirim.";
+    document.getElementById('alert-box').style.display = 'block';
+    setTimeout(() => {
+      submitExam(true);
+    }, 2000);
+  }
+}
 
     function triggerAlarmAndVibrate() {
         // Getar Perangkat (Jika didukung browser HP)
