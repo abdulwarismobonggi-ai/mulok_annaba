@@ -100,8 +100,21 @@
 <div id="alert-box">
     <h1>⚠️ PELANGGARAN TERDETEKSI!</h1>
     <p id="alert-msg" style="font-size: 20px;">Dilarang meninggalkan halaman ujian atau membuka aplikasi lain!</p>
-    <button onclick="dismissAlert()" style="width: auto; padding: 10px 30px; background: white; color: red;">Saya Mengerti</button>
+    <button id="btnDismissAlert" style="width: auto; padding: 10px 30px; background: white; color: red;">Saya Mengerti</button>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var btn = document.getElementById('btnDismissAlert');
+  if (btn) {
+    btn.onclick = function() {
+      var box = document.getElementById('alert-box');
+      if (box) {
+        box.style.display = 'none';
+      }
+    };
+  }
+});
+</script>
 
 <div class="container">
     <!-- Halaman Login -->
@@ -126,6 +139,14 @@
             </select>
             
         </div>
+<div style="background:#fff8e7; border:1px solid #f0c36d; border-radius:8px; padding:12px 14px; margin-bottom:16px; font-size:14px; line-height:1.5; color:#333;">
+  <div style="font-weight:bold; color:#b45309; margin-bottom:6px;">⚠️ Aturan &amp; Larangan Ujian:</div>
+  <ul style="margin:0; padding-left:18px;">
+    <li><strong>Waktu Ujian:</strong> 60 menit. Gunakan tombol <strong>Sebelumnya</strong> &amp; <strong>Selanjutnya</strong> untuk meninjau atau mengoreksi jawaban sebelum dikirim.</li>
+    <li><strong>Larangan:</strong> Dilarang berpindah tab, membuka aplikasi lain, atau keluar dari halaman ujian selama berlangsung.</li>
+    <li><strong>Batas Pelanggaran:</strong> Toleransi maksimal <strong>3 kali</strong> pelanggaran. Mulai pelanggaran ke-<strong>4</strong> (lebih dari 3 kali), status menjadi <strong>Didiskualifikasi</strong> dan <strong>alarm otomatis berbunyi keras selama 4 detik</strong>.</li>
+  </ul>
+</div>
         <button onclick="startExam()">Mulai Ujian</button>
     </div>
 
@@ -136,7 +157,10 @@
             <span class="badge" id="violation-count">Pelanggaran: 0/1</span>
         </div>
         <hr><br>
-
+<div style="display:flex; justify-content:space-between; align-items:center; background:#eef2ff; border:1px solid #c7d2fe; border-radius:8px; padding:10px 14px; margin-bottom:14px;">
+          <span style="font-weight:bold; color:#1e3a8a;">⏱️ Sisa Waktu: <span id="timer-display">60:00</span></span>
+          <span id="question-indicator" style="font-size:14px; font-weight:bold; color:#374151;">Soal 1</span>
+        </div>
         <form id="quiz-form">
             <div class="soal-card">
                 <p><b>1. [Asbabun Nuzul]</b> Jelaskan latar belakang turunnya Surah An-Naba' di kalangan masyarakat Quraisy pada awal masa kenabian Nabi Muhammad ﷺ!</p>
@@ -197,6 +221,10 @@
             </div>
 
             <button type="button" onclick="submitExam(false)">Kirim Jawaban</button>
+<div style="display:flex; justify-content:space-between; gap:10px; margin-top:16px;">
+          <button type="button" id="btn-prev" onclick="prevQuestion()">⬅️ Sebelumnya</button>
+          <button type="button" id="btn-next" onclick="nextQuestion()">Selanjutnya ➡️</button>
+        </div>
         </form>
     </div>
 
@@ -217,7 +245,9 @@
     let violations = 0;
     let isExamStarted = false;
     let audioCtx = null;
-
+let timeLeft = 60 * 60;
+let timerInterval = null;
+let currentQuestionIndex = 0;
     function startExam() {
         const nama = document.getElementById('nama').value.trim();
         const kelas = document.getElementById('kelas').value;
@@ -231,14 +261,63 @@
         document.getElementById('page-login').classList.add('hidden');
         document.getElementById('page-exam').classList.remove('hidden');
         isExamStarted = true;
-
+startTimer();
+      showQuestion(0);
         // Inisialisasi Audio Context untuk Alarm
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         
         // Aktifkan Pengawasan Anti-Cheating
         setupCheatingDetection();
     }
+function startTimer() {
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        let menit = Math.floor(timeLeft / 60);
+        let detik = timeLeft % 60;
+        let tampilMenit = menit < 10 ? "0" + menit : menit;
+        let tampilDetik = detik < 10 ? "0" + detik : detik;
+        let elTimer = document.getElementById("timer-display");
+        if (elTimer) {
+          elTimer.innerText = tampilMenit + ":" + tampilDetik;
+        }
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          submitExam(false);
+        }
+      }, 1000);
+    }
+function showQuestion(index) {
+      const cards = document.querySelectorAll("#quiz-form .soal-card");
+      if (!cards.length) return;
 
+      if (index < 0) index = 0;
+      if (index >= cards.length) index = cards.length - 1;
+
+      currentQuestionIndex = index;
+
+      cards.forEach((card, i) => {
+        card.style.display = i === currentQuestionIndex ? "block" : "none";
+      });
+
+      const indicator = document.getElementById("question-indicator");
+      if (indicator) {
+        indicator.innerText = `Soal ${currentQuestionIndex + 1} dari ${cards.length}`;
+      }
+
+      const btnPrev = document.getElementById("btn-prev");
+      const btnNext = document.getElementById("btn-next");
+      if (btnPrev) btnPrev.disabled = currentQuestionIndex === 0;
+      if (btnNext) btnNext.disabled = currentQuestionIndex === cards.length - 1;
+    }
+
+    function prevQuestion() {
+      showQuestion(currentQuestionIndex - 1);
+    }
+
+    function nextQuestion() {
+      showQuestion(currentQuestionIndex + 1);
+    }
     function setupCheatingDetection() {
         // Deteksi Pindah Tab / Buka Aplikasi Lain
         document.addEventListener("visibilitychange", function() {
@@ -258,46 +337,59 @@
         violations++;
         triggerAlarmAndVibrate();
 
-        if (violations === 1) {
-            document.getElementById('violation-count').innerText = "Pelanggaran: 1/1 (PERINGATAN!)";
-            document.getElementById('alert-msg').innerText = "Peringatan Pertama! Anda terdeteksi keluar dari layar ujian. Pelanggaran berikutnya akan mengunci ujian secara otomatis.";
-            document.getElementById('alert-box').style.display = 'block';
-        } else if (violations >= 2) {
-            document.getElementById('alert-msg').innerText = "Toleransi habis! Jawaban Anda terkirim otomatis karena pelanggaran berulang.";
-            document.getElementById('alert-box').style.display = 'block';
-            setTimeout(() => {
-                submitExam(true);
-            }, 2000);
-        }
+        if (violations <= 3) {
+      document.getElementById('violation-count').innerText = "Pelanggaran: " + violations + "/3 (PERINGATAN)";
+      document.getElementById('alert-msg').innerText = "Peringatan ke-" + violations + " dari 3! Anda terdeteksi keluar dari layar ujian. Mulai pelanggaran ke-4 (> 3 kali), status menjadi DIDISKUALIFIKASI.";
+      document.getElementById('alert-box').style.display = 'block';
+    } else {
+      document.getElementById('violation-count').innerText = "Pelanggaran: " + violations + "/3 (DIDISKUALIFIKASI)";
+      document.getElementById('alert-msg').innerText = "Batas 3 kali pelanggaran terlampaui! Anda DIDISKUALIFIKASI dan jawaban dikirim otomatis.";
+      document.getElementById('alert-box').style.display = 'block';
+      setTimeout(() => {
+        submitExam(true);
+      }, 4000);
+    }
+        
     }
 
     function triggerAlarmAndVibrate() {
         // Getar Perangkat (Jika didukung browser HP)
-        if ("vibrate" in navigator) {
-            navigator.vibrate([500, 200, 500, 200, 800]);
-        }
+  if ("vibrate" in navigator) {
+    navigator.vibrate([500, 200, 500, 200, 800, 200, 1000]);
+  }
 
-        // Bunyi Alarm Frekuensi Tinggi
-        if (audioCtx) {
-            try {
-                let osc = audioCtx.createOscillator();
-                let gain = audioCtx.createGain();
-                osc.type = "sawtooth";
-                osc.frequency.setValueAtTime(880, audioCtx.currentTime); // Nada A5
-                gain.gain.setValueAtTime(1, audioCtx.currentTime);
-                osc.connect(gain);
-                gain.connect(audioCtx.destination);
-                osc.start();
-                osc.stop(audioCtx.currentTime + 1.5); // Bunyi 1.5 detik
-            } catch(e) {}
-        }
-    }
+  // Bunyi Alarm Keras Otomatis selama 4 Detik
+  if (audioCtx) {
+    try {
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      let now = audioCtx.currentTime;
+      let osc = audioCtx.createOscillator();
+      let gain = audioCtx.createGain();
+      osc.type = "sawtooth";
+
+      // Nada sirine bergantian keras selama 4 detik
+      for (let t = 0; t < 4; t += 0.5) {
+        osc.frequency.setValueAtTime(880, now + t);
+        osc.frequency.setValueAtTime(1175, now + t + 0.25);
+      }
+
+      gain.gain.setValueAtTime(1, now);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 4); // Bunyi otomatis tepat 3 detik
+    } catch (e) {}
+  }
 
     function dismissAlert() {
         document.getElementById('alert-box').style.display = 'none';
     }
 
     function submitExam(isForced) {
+clearInterval(timerInterval);
+      isExamStarted = false;
         if (!isExamStarted) return;
         isExamStarted = false;
 
@@ -317,7 +409,7 @@
             nama: nama,
             kelas: kelas,
             skor: totalScore,
-            pelanggaran: isForced ? "Diskualifikasi / Terkunci (2x Melanggar)" : `${violations}x Pelanggaran`,
+            pelanggaran: isForced || violations > 3 ? "Didiskualifikasi (" + violations + "x Pelanggaran)" : violations + "x Peringatan",
             ...answers
         };
 
@@ -339,6 +431,7 @@
               .catch(err => console.error("Gagal kirim:", err));
         }
     }
+    }
 </script>
 </body>
-</html>f
+</html>
